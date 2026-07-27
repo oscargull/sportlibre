@@ -1,0 +1,25 @@
+backend/go.mod
+  s_4b527fab648571::t_1892618e309d22 1,4-36
+backend/go.sum
+  s_4b527fab648571::t_a4043ec91457de 1-78
+backend/main.go
+  s_4b527fab648571::t_28a41898022ad7 1-35
+backend/routes/api/events/events.go
+  s_4b527fab648571::t_632c4dc44e47c1 1-11
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.6.16",
+  "base_commit_sha": "751a49ca7e45bace0df9b9454ee8d0f543c2b596",
+  "prompts": {},
+  "sessions": {
+    "s_4b527fab648571": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "019fa4ba-2f68-7590-8de1-7fac679ae5bd",
+        "model": "unknown"
+      },
+      "human_author": "og <oscar@gullon.org>"
+    }
+  }
+}
