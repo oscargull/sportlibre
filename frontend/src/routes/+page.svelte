@@ -1,22 +1,48 @@
 <script lang="ts">
-	let testMessage = $state('waiting for backend...');
+	interface SportsEvent {
+		start: string;
+		sport: string;
+		competition: string;
+		title: string;
+	}
+	interface EventsResponse {
+		status: string;
+		data: SportsEvent[];
+	}
 
-	async function getTestString() {
+	let testMessage = $state('waiting for backend...');
+	let events = $state<SportsEvent[]>([]);
+
+	async function loadEvents() {
+		testMessage = 'loading...';
 		try {
 			const response = await fetch('http://localhost:8080/api/events/');
 			if (!response.ok) {
 				throw new Error(`HTTP error ${response.status}`);
 			}
-
-			testMessage = await response.json();
+			const body: EventsResponse = await response.json();
+			events = body.data;
 		} catch (error) {
-			testMessage = 'error connecting to backend';
 			console.error(error);
+			testMessage = `error: ${(error as Error).message}`;
 		}
 	}
 </script>
 
 <main>
-	<button class="bg-blue-600 text-white" onclick={getTestString}> test </button>
+	<button class="bg-blue-600 text-white" onclick={loadEvents}>events today</button>
+
 	<p>{testMessage}</p>
+
+	<div class="event-list">
+		{#each events as event (`${event.start}-${event.title}`)}
+			<div class="event-card">
+				<h3>EVENT: {event.title}</h3>
+				<h3>COMPETITION: {event.competition}</h3>
+				<p>STARTS AT: {event.start}</p>
+				<p>SPORT: {event.sport}</p>
+			</div>
+			<hr />
+		{/each}
+	</div>
 </main>
