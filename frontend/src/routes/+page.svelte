@@ -1,9 +1,13 @@
 <script lang="ts">
+	interface Stream {
+		url: string;
+	}
 	interface SportsEvent {
 		start: string;
 		sport: string;
 		competition: string;
 		title: string;
+		streams: Stream[];
 	}
 	interface EventsResponse {
 		status: string;
@@ -41,6 +45,22 @@
 				<h3>COMPETITION: {event.competition}</h3>
 				<p>STARTS AT: {event.start}</p>
 				<p>SPORT: {event.sport}</p>
+				<p>STREAMS:</p>
+				<ul>
+					{#each event.streams as stream (stream.url)}
+						<li>
+							<a href={stream.url} target="_blank" rel="noopener noreferrer">
+								{stream.url}
+							</a>
+						</li>
+						<button
+							class="bg-blue-600 text-white"
+							onclick={() => navigator.clipboard.writeText(stream.url)}
+						>
+							watch
+						</button>
+					{/each}
+				</ul>
 			</div>
 			<hr />
 		{/each}

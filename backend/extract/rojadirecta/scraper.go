@@ -85,8 +85,24 @@ func stripCompetition(s *goquery.Selection) string {
 	return strings.TrimSpace(strings.Trim(text, "() "))
 }
 
-// TODO
 func parseStreams(s *goquery.Selection) []structs.Stream {
 	var streams []structs.Stream
+
+	s.Find("table.taboastreams tr").Each(func(_ int, row *goquery.Selection) {
+		cells := row.Find("td")
+		url, exists := row.Find("td:last-child a").Attr("href")
+		if cells.Length() != 6 || !exists || strings.TrimSpace(url) == "" {
+			return
+		}
+
+		streams = append(streams, structs.Stream{
+			P2P:  strings.EqualFold(strings.TrimSpace(cells.Eq(0).Text()), "yes"),
+			Name: strings.TrimSpace(cells.Eq(1).Text()),
+			Lang: strings.TrimSpace(cells.Eq(2).Text()),
+			Type: strings.TrimSpace(cells.Eq(3).Text()),
+			Kbps: strings.TrimSpace(cells.Eq(4).Text()),
+			URL:  strings.TrimSpace(url),
+		})
+	})
 	return streams
 }
