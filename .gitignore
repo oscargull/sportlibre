@@ -30,6 +30,9 @@ go.work.sum
 
 # agents
 .claude/
+CLAUDE.md
+.codex/
+.grok/
 
 # others
 .resources/

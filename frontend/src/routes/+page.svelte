@@ -13,7 +13,6 @@
 		status: string;
 		data: SportsEvent[];
 	}
-
 	let testMessage = $state('waiting for backend...');
 	let events = $state<SportsEvent[]>([]);
 
@@ -53,12 +52,14 @@
 								{stream.url}
 							</a>
 						</li>
-						<button
+						<a
 							class="bg-blue-600 text-white"
-							onclick={() => navigator.clipboard.writeText(stream.url)}
+							href={`/watch?url=${encodeURIComponent(stream.url)}`}
+							target="_blank"
+							rel="noopener noreferrer"
 						>
 							watch
-						</button>
+						</a>
 					{/each}
 				</ul>
 			</div>
