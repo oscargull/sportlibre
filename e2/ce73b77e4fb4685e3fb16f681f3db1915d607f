@@ -1,0 +1,49 @@
+backend/cmd/resolve-debug/main.go
+  s_02227101555691::t_dba6a56c07410c 1-197
+backend/routes/api/streams/streams_test.go
+  s_02227101555691::t_fe4bef0140f48c 1-83
+CLAUDE.md
+  s_4d63858ef0d0d7::t_aabf40dfc575c6 1-66
+backend/main.go
+  s_51b2011fe586c9::t_91366231ac73b8 5,15-22
+backend/routes/router.go
+  s_51b2011fe586c9::t_56d2e3ff19a53e 5,13
+frontend/package-lock.json
+  s_51b2011fe586c9::t_cb29edae5769f8 10-12,1877-1882
+frontend/package.json
+  s_51b2011fe586c9::t_f98c5c068c77da 36-38
+frontend/src/routes/+page.svelte
+  s_51b2011fe586c9::t_c9c92197c04658 55,57-59,62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.0",
+  "base_commit_sha": "e2ce73b77e4fb4685e3fb16f681f3db1915d607f",
+  "prompts": {},
+  "sessions": {
+    "s_02227101555691": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a04ecc-f238-7a03-930b-4669fcab7da0",
+        "model": "unknown"
+      },
+      "human_author": "og <oscar@gullon.org>"
+    },
+    "s_4d63858ef0d0d7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "39b91dfa-96dc-4ddf-8ea5-633405a96567",
+        "model": "mimo-v2.5-pro"
+      },
+      "human_author": "og <oscar@gullon.org>"
+    },
+    "s_51b2011fe586c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a04e7c-0a96-7330-b440-db9a11512c7c",
+        "model": "unknown"
+      },
+      "human_author": "og <oscar@gullon.org>"
+    }
+  }
+}
