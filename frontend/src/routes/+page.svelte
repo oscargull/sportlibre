@@ -1,69 +1,122 @@
 <script lang="ts">
-	interface Stream {
-		url: string;
-	}
-	interface SportsEvent {
-		start: string;
-		sport: string;
-		competition: string;
-		title: string;
-		streams: Stream[];
-	}
-	interface EventsResponse {
-		status: string;
-		data: SportsEvent[];
-	}
-	let testMessage = $state('waiting for backend...');
+	import SportGrid from '$lib/components/SportGrid.svelte';
+	import type { SportsEvent, EventsResponse } from '$lib/types';
+
 	let events = $state<SportsEvent[]>([]);
+	let loading = $state(false);
+	let error = $state('');
+	let loaded = $state(false);
 
 	async function loadEvents() {
-		testMessage = 'loading...';
+		loading = true;
+		error = '';
 		try {
 			const response = await fetch('http://localhost:8080/api/events/');
-			if (!response.ok) {
-				throw new Error(`HTTP error ${response.status}`);
-			}
+			if (!response.ok) throw new Error(`HTTP ${response.status}`);
 			const body: EventsResponse = await response.json();
 			events = body.data;
-		} catch (error) {
-			console.error(error);
-			testMessage = `error: ${(error as Error).message}`;
+			loaded = true;
+		} catch (err) {
+			error = (err as Error).message;
+		} finally {
+			loading = false;
 		}
 	}
+
+	// auto-load on mount
+	loadEvents();
 </script>
 
-<main>
-	<button class="bg-blue-600 text-white" onclick={loadEvents}>events today</button>
+<svelte:head>
+	<title>SportLibre</title>
+</svelte:head>
 
-	<p>{testMessage}</p>
-
-	<div class="event-list">
-		{#each events as event (`${event.start}-${event.title}`)}
-			<div class="event-card">
-				<h3>EVENT: {event.title}</h3>
-				<h3>COMPETITION: {event.competition}</h3>
-				<p>STARTS AT: {event.start}</p>
-				<p>SPORT: {event.sport}</p>
-				<p>STREAMS:</p>
-				<ul>
-					{#each event.streams as stream (stream.url)}
-						<li>
-							<a href={stream.url} target="_blank" rel="noopener noreferrer">
-								{stream.url}
-							</a>
-						</li>
-						<a
-							class="bg-blue-600 text-white"
-							href={`/watch?url=${encodeURIComponent(stream.url)}`}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							watch
-						</a>
-					{/each}
-				</ul>
-			</div>
-			<hr />
-		{/each}
+<header class="header">
+	<div class="header-inner">
+		<h1 class="logo">SPORT<span class="logo-accent">LIBRE</span></h1>
+		<p class="tagline">free sports streams</p>
 	</div>
+</header>
+
+<main>
+	{#if !loaded && !error}
+		<div class="status">loading events...</div>
+	{:else if error}
+		<div class="status error">
+			<p>failed to load: {error}</p>
+			<button class="retry-btn" onclick={loadEvents}>retry</button>
+		</div>
+	{:else if events.length === 0}
+		<div class="status">no events available right now</div>
+	{:else}
+		<SportGrid {events} />
+	{/if}
 </main>
+
+<style>
+	:global(body) {
+		margin: 0;
+		background: #fff;
+		color: #111;
+		font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+	}
+
+	.header {
+		background: #111;
+		color: #fff;
+		padding: 20px 16px;
+		border-bottom: 3px solid #333;
+	}
+	.header-inner {
+		max-width: 1100px;
+		margin: 0 auto;
+	}
+	.logo {
+		font-size: 28px;
+		font-weight: 900;
+		letter-spacing: 3px;
+		margin: 0;
+		text-transform: uppercase;
+	}
+	.logo-accent {
+		color: #4ecdc4;
+	}
+	.tagline {
+		font-size: 11px;
+		color: #888;
+		text-transform: uppercase;
+		letter-spacing: 2px;
+		margin: 4px 0 0 0;
+	}
+
+	main {
+		padding: 24px 0 48px 0;
+	}
+
+	.status {
+		text-align: center;
+		padding: 60px 20px;
+		font-size: 14px;
+		color: #888;
+		text-transform: uppercase;
+		letter-spacing: 1px;
+	}
+	.error {
+		color: #8b0000;
+	}
+	.retry-btn {
+		margin-top: 12px;
+		background: #111;
+		color: #fff;
+		border: none;
+		padding: 8px 20px;
+		font-size: 12px;
+		text-transform: uppercase;
+		letter-spacing: 1px;
+		cursor: pointer;
+		font-family: inherit;
+	}
+	.retry-btn:hover {
+		background: #333;
+	}
+</style>
