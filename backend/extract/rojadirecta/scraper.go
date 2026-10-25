@@ -3,41 +3,76 @@ package rojadirecta
 import (
 	"backend/extract/structs"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/PuerkitoBio/goquery"
 )
 
-const (
-	agendaURL = "http://www.rojadirecta.eu/"
-	userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-)
+const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+
+var agendaURLs = []string{
+	"http://www.rojadirecta.eu/",
+	"http://www.rojadirecta.me/",
+	"http://www.rojadirecta.to/",
+}
 
 // fetch rojadirecta  page
+
 func getDoc() (*goquery.Document, error) {
+	client := &http.Client{
+		Timeout: 15 * time.Second,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if len(via) >= 5 {
+				return fmt.Errorf("rojadirecta: stopped after %d redirects", len(via))
+			}
+			return nil
+		},
+	}
+
+	var lastError error
+	var lastStatus int
+	for _, agendaURL := range agendaURLs {
+		doc, status, err := fetchDoc(client, agendaURL)
+		if err == nil {
+			return doc, nil
+		}
+
+		lastError = err
+		lastStatus = status
+		log.Printf("rojadirecta mirror failed: url=%s status=%d error=%v", agendaURL, status, err)
+	}
+
+	return nil, fmt.Errorf("rojadirecta: all mirrors failed (last status %d): %w", lastStatus, lastError)
+}
+
+func fetchDoc(client *http.Client, agendaURL string) (*goquery.Document, int, error) {
 	req, err := http.NewRequest(http.MethodGet, agendaURL, nil)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept-Language", "en")
 
-	res, err := http.DefaultClient.Do(req)
+	res, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer res.Body.Close()
 
 	if res.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("rojadirecta: unexpected status %d", res.StatusCode)
+		_, _ = io.Copy(io.Discard, res.Body)
+		return nil, res.StatusCode, fmt.Errorf("unexpected status %d", res.StatusCode)
 	}
 
 	doc, err := goquery.NewDocumentFromReader(res.Body)
 	if err != nil {
-		return nil, err
+		return nil, res.StatusCode, err
 	}
-	return doc, nil
+	return doc, res.StatusCode, nil
 }
 
 // get events shown for the current day.

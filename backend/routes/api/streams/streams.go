@@ -4,6 +4,7 @@ import (
 	"backend/extract"
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -27,10 +28,19 @@ type resolveResponse struct {
 	URL string `json:"url"`
 }
 
+// a stream URL together with the referer the player iframe used to request it
+type streamHit struct {
+	url     string
+	referer string
+}
+
 const (
 	chromeExecPath = "/usr/bin/ungoogled-chromium"
 	resolveTimeout = 45 * time.Second
+	proxyUserAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36"
 )
+
+var proxyClient = &http.Client{Timeout: 60 * time.Second}
 
 func Routes(api *gin.RouterGroup) {
 	api.POST("/resolve/", func(c *gin.Context) {
@@ -46,14 +56,28 @@ func Routes(api *gin.RouterGroup) {
 			return
 		}
 
-		streamURL, err := resolve(c.Request.Context(), parsedURL.String())
+		// polocruz17 serves stale channel data; the same paths live on polocruz18.
+		if parsedURL.Host == "polocruz17.pages.dev" {
+			parsedURL.Host = "polocruz18.pages.dev"
+		}
+
+		hit, err := resolve(c.Request.Context(), parsedURL.String())
 		if err != nil {
 			log.Printf("resolve failed: url=%s error=%v", parsedURL, err)
 			c.JSON(http.StatusBadGateway, extract.FormatMessage(err.Error(), false))
 			return
 		}
+
+		streamURL := hit.url
+		if hit.referer != "" {
+			// some CDNs hotlink-protect segments by referer, which the browser
+			// cannot set for cross-origin hls.js requests; serve through the proxy
+			streamURL = proxyURL(c, hit.url, hit.referer)
+		}
 		c.JSON(http.StatusOK, extract.FormatMessage(resolveResponse{URL: streamURL}, true))
 	})
+
+	api.GET("/proxy/", proxyHandler)
 }
 
 // attaches network listening to every page/iframe that appears during a session
@@ -89,27 +113,27 @@ func (t *targetTracker) close() {
 }
 
 // loads playerPageURL in a headless browser and returns the first HLS (.m3u8) URL observed on the network, including from any cross-origin iframes the player embeds.
-func resolve(parentCtx context.Context, playerPageURL string) (string, error) {
+func resolve(parentCtx context.Context, playerPageURL string) (streamHit, error) {
 	browserCtx, cancelBrowser, err := cu.New(cu.NewConfig(
 		cu.WithHeadless(),
 		cu.WithTimeout(resolveTimeout),
 		cu.WithChromeFlags(chromedp.ExecPath(chromeExecPath)),
 	))
 	if err != nil {
-		return "", fmt.Errorf("start undetected chrome: %w", err)
+		return streamHit{}, fmt.Errorf("start undetected chrome: %w", err)
 	}
 	defer cancelBrowser()
 
 	ctx, cancel := context.WithTimeout(browserCtx, resolveTimeout)
 	defer cancel()
 
-	streamFound := make(chan string, 1)
-	report := func(streamURL string) {
+	streamFound := make(chan streamHit, 1)
+	report := func(streamURL, referer string) {
 		if !strings.Contains(streamURL, ".m3u8") {
 			return
 		}
 		select {
-		case streamFound <- streamURL:
+		case streamFound <- streamHit{url: streamURL, referer: referer}:
 		default:
 		}
 	}
@@ -117,9 +141,9 @@ func resolve(parentCtx context.Context, playerPageURL string) (string, error) {
 	onNetworkEvent := func(event interface{}) {
 		switch e := event.(type) {
 		case *network.EventRequestWillBeSent:
-			report(e.Request.URL)
+			report(e.Request.URL, requestReferer(e.Request.Headers))
 		case *network.EventResponseReceived:
-			report(e.Response.URL)
+			report(e.Response.URL, "")
 		}
 	}
 
@@ -152,17 +176,119 @@ func resolve(parentCtx context.Context, playerPageURL string) (string, error) {
 
 	for {
 		select {
-		case streamURL := <-streamFound:
-			return streamURL, nil
+		case hit := <-streamFound:
+			return hit, nil
 
 		case err := <-navigationDone:
 			if err != nil {
-				return "", fmt.Errorf("load player page: %w", err)
+				return streamHit{}, fmt.Errorf("load player page: %w", err)
 			}
 			navigationDone = nil // already consumed; don't select on it again
 
 		case <-ctx.Done():
-			return "", fmt.Errorf("find HLS stream: %w", ctx.Err())
+			return streamHit{}, fmt.Errorf("find HLS stream: %w", ctx.Err())
 		}
+	}
+}
+
+func requestReferer(headers network.Headers) string {
+	for k, v := range headers {
+		if strings.EqualFold(k, "Referer") {
+			if s, ok := v.(string); ok {
+				return s
+			}
+		}
+	}
+	return ""
+}
+
+// absolute URL of this backend's proxy endpoint carrying target and referer
+func proxyURL(c *gin.Context, target, referer string) string {
+	q := url.Values{}
+	q.Set("u", target)
+	q.Set("r", referer)
+	scheme := "http"
+	if c.Request.TLS != nil {
+		scheme = "https"
+	}
+	return scheme + "://" + c.Request.Host + "/api/proxy/?" + q.Encode()
+}
+
+// fetches an upstream HLS resource with the player iframe's referer and streams
+// it to the client; playlist entries are rewritten to route through this proxy
+func proxyHandler(c *gin.Context) {
+	targetURL := c.Query("u")
+	referer := c.Query("r")
+
+	target, err := url.Parse(targetURL)
+	if err != nil || target.Scheme != "https" || target.Host == "" {
+		c.JSON(http.StatusBadRequest, extract.FormatMessage("a valid https u parameter is required", false))
+		return
+	}
+	ref, err := url.Parse(referer)
+	if err != nil || ref.Scheme != "https" || ref.Host == "" {
+		c.JSON(http.StatusBadRequest, extract.FormatMessage("a valid https r parameter is required", false))
+		return
+	}
+
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, targetURL, nil)
+	if err != nil {
+		c.JSON(http.StatusBadGateway, extract.FormatMessage(err.Error(), false))
+		return
+	}
+	req.Header.Set("User-Agent", proxyUserAgent)
+	req.Header.Set("Referer", referer)
+	req.Header.Set("Origin", ref.Scheme+"://"+ref.Host)
+	if rng := c.Request.Header.Get("Range"); rng != "" {
+		req.Header.Set("Range", rng)
+	}
+
+	resp, err := proxyClient.Do(req)
+	if err != nil {
+		log.Printf("proxy failed: url=%s error=%v", targetURL, err)
+		c.JSON(http.StatusBadGateway, extract.FormatMessage("fetch upstream: "+err.Error(), false))
+		return
+	}
+	defer resp.Body.Close()
+
+	isPlaylist := strings.Contains(resp.Header.Get("Content-Type"), "mpegurl") || strings.Contains(targetURL, ".m3u8")
+	if isPlaylist && resp.StatusCode/100 == 2 {
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			c.JSON(http.StatusBadGateway, extract.FormatMessage("read playlist: "+err.Error(), false))
+			return
+		}
+		base := target
+		if resp.Request != nil && resp.Request.URL != nil {
+			base = resp.Request.URL // final URL after redirects
+		}
+		var out strings.Builder
+		for _, line := range strings.Split(string(body), "\n") {
+			line = strings.TrimRight(line, "\r")
+			switch {
+			case line == "" || strings.HasPrefix(line, "#"):
+				out.WriteString(line)
+			default:
+				if abs, err := base.Parse(line); err == nil {
+					line = proxyURL(c, abs.String(), referer)
+				}
+				out.WriteString(line)
+			}
+			out.WriteString("\n")
+		}
+		c.Data(http.StatusOK, "application/vnd.apple.mpegurl", []byte(out.String()))
+		return
+	}
+
+	// media segment or error: pass the response through untouched
+	c.Status(resp.StatusCode)
+	for _, h := range []string{"Content-Type", "Content-Length", "Content-Range", "Accept-Ranges"} {
+		if v := resp.Header.Get(h); v != "" {
+			c.Header(h, v)
+		}
+	}
+	c.Header("Cache-Control", "no-cache")
+	if _, err := io.Copy(c.Writer, resp.Body); err != nil {
+		log.Printf("proxy copy failed: url=%s error=%v", targetURL, err)
 	}
 }

@@ -18,6 +18,25 @@
 
 		onstatus?.('loading stream...');
 
+		if (Hls.isSupported()) {
+			hlsInstance?.destroy();
+			hlsInstance = new Hls();
+			hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
+				if (data.fatal) onstatus?.(`error: ${data.details}`);
+			});
+			hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+				onstatus?.('watching');
+				void video.play().catch(() => {});
+			});
+			hlsInstance.loadSource(src);
+			hlsInstance.attachMedia(video);
+
+			return () => {
+				hlsInstance?.destroy();
+				hlsInstance = null;
+			};
+		}
+
 		if (video.canPlayType('application/vnd.apple.mpegurl')) {
 			video.src = src;
 			void video.play().catch(() => {});
@@ -25,27 +44,7 @@
 			return;
 		}
 
-		if (!Hls.isSupported()) {
-			onstatus?.('error: HLS not supported');
-			return;
-		}
-
-		hlsInstance?.destroy();
-		hlsInstance = new Hls();
-		hlsInstance.on(Hls.Events.ERROR, (_event, data) => {
-			if (data.fatal) onstatus?.(`error: ${data.details}`);
-		});
-		hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-			onstatus?.('watching');
-			void video.play().catch(() => {});
-		});
-		hlsInstance.loadSource(src);
-		hlsInstance.attachMedia(video);
-
-		return () => {
-			hlsInstance?.destroy();
-			hlsInstance = null;
-		};
+		onstatus?.('error: HLS not supported');
 	});
 </script>
 
