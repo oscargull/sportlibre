@@ -1,0 +1,30 @@
+backend/routes/api/streams/streams.go
+  s_d68eda86781161::t_0fa87ad61325e7 64
+  s_d68eda86781161::t_2ed356c2ffdef6 61-63
+backend/extract/rojadirecta/scraper.go
+  s_51b2011fe586c9::t_f291bab810fa62 6-7,10,15-21,24,26-52,55,60,62,67-68,73,75
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "089c119d603d1c1c5c5ddf5933cbf206d9d8b96b",
+  "prompts": {},
+  "sessions": {
+    "s_51b2011fe586c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a04e7c-0a96-7330-b440-db9a11512c7c",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    },
+    "s_d68eda86781161": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a04f21-cdb6-7c52-9f66-b85ab1a250ee",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    }
+  }
+}
