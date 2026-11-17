@@ -1,0 +1,39 @@
+backend/extract/rojadirecta/scraper.go
+  s_51b2011fe586c9::t_f291bab810fa62 6-7,10,15-21,24,26-52,55,60,62,67-68,73,75
+backend/routes/api/streams/streams.go
+  s_d68eda86781161::t_2ed356c2ffdef6 61-63,76,190,200,260,264,288
+  s_d68eda86781161::t_0fa87ad61325e7 64
+  s_d68eda86781161::t_aabb1b03b2a9aa 59-60
+  s_d68eda86781161::t_4311bca0b8a8a5 73-75
+  s_d68eda86781161::t_703923d5643bbc 189
+  s_d68eda86781161::t_230e2adac4b207 191-193,197-199
+  s_d68eda86781161::t_3056206229216b 201-203,257-259
+  s_d68eda86781161::t_e852ecc4be1e92 261-263
+  s_d68eda86781161::t_5037b248083aba 265-267
+  s_d68eda86781161::t_e4d886f171db0b 285-287
+  s_d68eda86781161::t_6d1a31bbbb4355 289-291
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "0601f1a3ffd26e4ae02cfa2a380181b1819eabea",
+  "prompts": {},
+  "sessions": {
+    "s_51b2011fe586c9": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a04e7c-0a96-7330-b440-db9a11512c7c",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    },
+    "s_d68eda86781161": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a04f21-cdb6-7c52-9f66-b85ab1a250ee",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    }
+  }
+}
