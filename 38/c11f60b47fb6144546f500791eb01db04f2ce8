@@ -1,0 +1,14 @@
+frontend/src/routes/watch/+page.svelte
+  h_b8ea55df62f1e4 11,13-58,79,84-85,87-89,96-97,104,108,145-158,207,211-238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "38c11f60b47fb6144546f500791eb01db04f2ce8",
+  "prompts": {},
+  "humans": {
+    "h_b8ea55df62f1e4": {
+      "author": "oscargull <oscar@gullon.org>"
+    }
+  }
+}
