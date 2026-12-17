@@ -1,0 +1,30 @@
+README.md
+  s_ac8c7cb4a78056::t_b62e0602c5dce7 3-46
+  s_3d29ce70929541::t_990a875ae383e0 47-68
+README.es.md
+  s_3d29ce70929541::t_be18423ce97eaa 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6f5d12748c2fc2719f5b609724b76c857697d4d",
+  "prompts": {},
+  "sessions": {
+    "s_3d29ce70929541": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a9e1b8d-ff07-4544-b992-229f2d37577c",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    },
+    "s_ac8c7cb4a78056": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "01a1ea10-8ff0-7413-99af-36c3241c1ce4",
+        "model": "unknown"
+      },
+      "human_author": null
+    }
+  }
+}
