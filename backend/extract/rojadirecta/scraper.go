@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/PuerkitoBio/goquery"
+	"golang.org/x/net/html/charset"
 )
 
 const userAgent = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
@@ -68,7 +69,12 @@ func fetchDoc(client *http.Client, agendaURL string) (*goquery.Document, int, er
 		return nil, res.StatusCode, fmt.Errorf("unexpected status %d", res.StatusCode)
 	}
 
-	doc, err := goquery.NewDocumentFromReader(res.Body)
+	// the page is latin-1, without this "Alavés" arrives broken
+	body, err := charset.NewReader(res.Body, res.Header.Get("Content-Type"))
+	if err != nil {
+		return nil, res.StatusCode, err
+	}
+	doc, err := goquery.NewDocumentFromReader(body)
 	if err != nil {
 		return nil, res.StatusCode, err
 	}
@@ -87,7 +93,7 @@ func GetEvents() ([]structs.SportsEvent, error) {
 // produces a []SportsEvent.
 // each event is a <span class="N" itemtype="http://schema.org/SportsEvent"> inside #agendadiv span.list.
 func parseEvents(doc *goquery.Document) ([]structs.SportsEvent, error) {
-	var events []structs.SportsEvent
+	events := []structs.SportsEvent{} // not nil: the frontend expects [] in the JSON, not null
 
 	doc.Find("#agendadiv span.list > span[itemtype=\"http://schema.org/SportsEvent\"]").Each(func(i int, s *goquery.Selection) {
 		ev := structs.SportsEvent{

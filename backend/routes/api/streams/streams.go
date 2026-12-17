@@ -28,10 +28,11 @@ type resolveResponse struct {
 	URL string `json:"url"`
 }
 
-// a stream URL together with the referer the player iframe used to request it
+// a stream URL together with the request context the player used for it
 type streamHit struct {
-	url     string
-	referer string
+	url       string
+	referer   string
+	userAgent string
 }
 
 const (
@@ -69,10 +70,12 @@ func Routes(api *gin.RouterGroup) {
 		}
 
 		streamURL := hit.url
-		if hit.referer != "" {
-			// some CDNs hotlink-protect segments by referer, which the browser
-			// cannot set for cross-origin hls.js requests; serve through the proxy
-			streamURL = proxyURL(c, hit.url, hit.referer)
+		if hit.referer != "" || hit.userAgent != "" {
+			// some CDNs hotlink-protect segments by referer and/or bind the
+			// stream token to the resolving browser's user agent; the client
+			// browser can set neither for cross-origin hls.js requests, so
+			// serve through the proxy replaying the captured context
+			streamURL = proxyURL(c, hit.url, hit.referer, hit.userAgent)
 		}
 		c.JSON(http.StatusOK, extract.FormatMessage(resolveResponse{URL: streamURL}, true))
 	})
@@ -128,12 +131,12 @@ func resolve(parentCtx context.Context, playerPageURL string) (streamHit, error)
 	defer cancel()
 
 	streamFound := make(chan streamHit, 1)
-	report := func(streamURL, referer string) {
+	report := func(streamURL, referer, userAgent string) {
 		if !strings.Contains(streamURL, ".m3u8") {
 			return
 		}
 		select {
-		case streamFound <- streamHit{url: streamURL, referer: referer}:
+		case streamFound <- streamHit{url: streamURL, referer: referer, userAgent: userAgent}:
 		default:
 		}
 	}
@@ -141,9 +144,9 @@ func resolve(parentCtx context.Context, playerPageURL string) (streamHit, error)
 	onNetworkEvent := func(event interface{}) {
 		switch e := event.(type) {
 		case *network.EventRequestWillBeSent:
-			report(e.Request.URL, requestReferer(e.Request.Headers))
+			report(e.Request.URL, headerValue(e.Request.Headers, "Referer"), headerValue(e.Request.Headers, "User-Agent"))
 		case *network.EventResponseReceived:
-			report(e.Response.URL, "")
+			report(e.Response.URL, "", "")
 		}
 	}
 
@@ -191,9 +194,9 @@ func resolve(parentCtx context.Context, playerPageURL string) (streamHit, error)
 	}
 }
 
-func requestReferer(headers network.Headers) string {
+func headerValue(headers network.Headers, name string) string {
 	for k, v := range headers {
-		if strings.EqualFold(k, "Referer") {
+		if strings.EqualFold(k, name) {
 			if s, ok := v.(string); ok {
 				return s
 			}
@@ -203,10 +206,15 @@ func requestReferer(headers network.Headers) string {
 }
 
 // absolute URL of this backend's proxy endpoint carrying target and referer
-func proxyURL(c *gin.Context, target, referer string) string {
+func proxyURL(c *gin.Context, target, referer, userAgent string) string {
 	q := url.Values{}
 	q.Set("u", target)
-	q.Set("r", referer)
+	if referer != "" {
+		q.Set("r", referer)
+	}
+	if userAgent != "" {
+		q.Set("a", userAgent)
+	}
 	scheme := "http"
 	if c.Request.TLS != nil {
 		scheme = "https"
@@ -214,21 +222,34 @@ func proxyURL(c *gin.Context, target, referer string) string {
 	return scheme + "://" + c.Request.Host + "/api/proxy/?" + q.Encode()
 }
 
-// fetches an upstream HLS resource with the player iframe's referer and streams
-// it to the client; playlist entries are rewritten to route through this proxy
+// fetches an upstream HLS resource with the player iframe's referer and user
+// agent and streams it to the client; playlist entries are rewritten to route
+// through this proxy
 func proxyHandler(c *gin.Context) {
 	targetURL := c.Query("u")
 	referer := c.Query("r")
+	userAgent := c.Query("a")
+	if userAgent == "" {
+		userAgent = proxyUserAgent // fallback for proxy links produced before UA capture
+	}
+	if len(userAgent) > 512 {
+		c.JSON(http.StatusBadRequest, extract.FormatMessage("an invalid a parameter is required", false))
+		return
+	}
 
 	target, err := url.Parse(targetURL)
 	if err != nil || target.Scheme != "https" || target.Host == "" {
 		c.JSON(http.StatusBadRequest, extract.FormatMessage("a valid https u parameter is required", false))
 		return
 	}
-	ref, err := url.Parse(referer)
-	if err != nil || ref.Scheme != "https" || ref.Host == "" {
-		c.JSON(http.StatusBadRequest, extract.FormatMessage("a valid https r parameter is required", false))
-		return
+	var origin string
+	if referer != "" {
+		ref, err := url.Parse(referer)
+		if err != nil || ref.Scheme != "https" || ref.Host == "" {
+			c.JSON(http.StatusBadRequest, extract.FormatMessage("a valid https r parameter is required", false))
+			return
+		}
+		origin = ref.Scheme + "://" + ref.Host
 	}
 
 	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodGet, targetURL, nil)
@@ -236,9 +257,11 @@ func proxyHandler(c *gin.Context) {
 		c.JSON(http.StatusBadGateway, extract.FormatMessage(err.Error(), false))
 		return
 	}
-	req.Header.Set("User-Agent", proxyUserAgent)
-	req.Header.Set("Referer", referer)
-	req.Header.Set("Origin", ref.Scheme+"://"+ref.Host)
+	req.Header.Set("User-Agent", userAgent)
+	if referer != "" {
+		req.Header.Set("Referer", referer)
+		req.Header.Set("Origin", origin)
+	}
 	if rng := c.Request.Header.Get("Range"); rng != "" {
 		req.Header.Set("Range", rng)
 	}
@@ -270,7 +293,7 @@ func proxyHandler(c *gin.Context) {
 				out.WriteString(line)
 			default:
 				if abs, err := base.Parse(line); err == nil {
-					line = proxyURL(c, abs.String(), referer)
+					line = proxyURL(c, abs.String(), referer, userAgent)
 				}
 				out.WriteString(line)
 			}
