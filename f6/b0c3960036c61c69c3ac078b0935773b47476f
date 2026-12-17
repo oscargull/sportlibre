@@ -1,0 +1,21 @@
+backend/go.mod
+  s_3d29ce70929541::t_bb08277e17d6a5 11
+backend/extract/rojadirecta/scraper.go
+  s_3d29ce70929541::t_53d991a649dc75 13,72-77,96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.8",
+  "base_commit_sha": "f6b0c3960036c61c69c3ac078b0935773b47476f",
+  "prompts": {},
+  "sessions": {
+    "s_3d29ce70929541": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3a9e1b8d-ff07-4544-b992-229f2d37577c",
+        "model": "unknown"
+      },
+      "human_author": "oscargull <oscar@gullon.org>"
+    }
+  }
+}
